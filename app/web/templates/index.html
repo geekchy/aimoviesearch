@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 真人剧参考检索与改写引擎</title>
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Local-First Retrieval Console</p>
+        <h1>AI 真人剧参考检索与改写引擎</h1>
+        <p class="hero-text">
+          现在可以直接在页面里上传本地视频、从素材库下拉选择已有视频、启动导入任务，并在同一个页面里搜索参考镜头和查看大图。
+        </p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="{{ docs_url }}" target="_blank" rel="noreferrer">查看接口文档</a>
+          <button class="button button-secondary" id="fill-demo-btn" type="button">填入演示检索词</button>
+        </div>
+      </div>
+      <div class="hero-panel">
+        <div class="stat-card">
+          <span class="stat-label">运行环境</span>
+          <strong>{{ app_env }}</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">演示素材路径</span>
+          <strong>{{ demo_video_path }}</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">默认 Top-K</span>
+          <strong>{{ default_top_k }}</strong>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout-grid">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>1. 服务状态</h2>
+          <button class="button button-secondary" id="health-btn" type="button">检查健康状态</button>
+        </div>
+        <pre class="console" id="health-output">点击按钮后会显示服务状态。</pre>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>2. 视频导入</h2>
+          <button class="button button-secondary" id="refresh-library-btn" type="button">刷新素材库</button>
+        </div>
+
+        <div class="ingest-helpers">
+          <div class="subpanel">
+            <div class="subpanel-head">
+              <h3>方式 A：上传本地视频</h3>
+            </div>
+            <p class="subpanel-text">点击下面按钮，从你的电脑里选择一个视频文件。上传成功后，页面会自动帮你填好路径和标题。</p>
+            <div class="upload-row">
+              <input id="raw-video-upload" type="file" accept=".mp4,.mkv,.mov,video/mp4,video/quicktime,video/x-matroska">
+              <button class="button button-primary" id="upload-video-btn" type="button">上传到素材库</button>
+            </div>
+          </div>
+
+          <div class="subpanel">
+            <div class="subpanel-head">
+              <h3>方式 B：选择已存在的视频</h3>
+            </div>
+            <p class="subpanel-text">如果你已经把视频放进 `data/raw_videos`，直接从下拉框里选中它，然后点“使用所选视频”。</p>
+            <div class="library-row">
+              <select id="raw-video-select">
+                <option value="">正在读取素材库...</option>
+              </select>
+              <button class="button button-secondary" id="use-selected-video-btn" type="button">使用所选视频</button>
+            </div>
+          </div>
+        </div>
+
+        <form id="ingest-form" class="form-grid">
+          <label class="field-wide">
+            <span>视频路径</span>
+            <input id="ingest-file-path" name="file_path" type="text" placeholder="可由上传或下拉选择自动填入" required>
+          </label>
+          <label>
+            <span>标题</span>
+            <input id="ingest-title" name="title" type="text" placeholder="例如：3月19日" required>
+          </label>
+          <label>
+            <span>题材标签</span>
+            <input id="ingest-genre-tags" name="genre_tags" type="text" placeholder="例如：medieval,drama,test">
+          </label>
+          <label class="field-wide">
+            <span>来源备注</span>
+            <input id="ingest-source-note" name="source_note" type="text" placeholder="可选，比如：我自己的测试素材">
+          </label>
+          <label class="checkbox-row">
+            <input id="ingest-split-clips" name="split_clips" type="checkbox">
+            <span>导出镜头切片</span>
+          </label>
+          <div class="form-actions">
+            <button class="button button-primary" type="submit">开始导入</button>
+          </div>
+        </form>
+
+        <div class="job-strip">
+          <label>
+            <span>任务 ID</span>
+            <input id="job-id-input" type="text" placeholder="导入后会自动填充">
+          </label>
+          <button class="button button-secondary" id="job-status-btn" type="button">查询任务状态</button>
+        </div>
+
+        <pre class="console" id="ingest-output">上传结果、导入结果和任务状态会显示在这里。</pre>
+      </section>
+
+      <section class="panel panel-wide">
+        <div class="panel-head">
+          <h2>3. 搜索参考镜头</h2>
+          <button class="button button-secondary" id="use-demo-search-btn" type="button">填入演示检索词</button>
+        </div>
+        <form id="search-form" class="form-grid">
+          <label class="field-wide">
+            <span>检索描述</span>
+            <textarea id="search-query" name="query" rows="3" placeholder="{{ sample_query }}" required></textarea>
+          </label>
+          <label>
+            <span>Top-K</span>
+            <input id="search-top-k" name="top_k" type="number" min="1" max="50" value="{{ default_top_k }}">
+          </label>
+          <label>
+            <span>来源标题过滤</span>
+            <input id="search-source-title" name="source_title" type="text" placeholder="例如：3月19日">
+          </label>
+          <label class="checkbox-row">
+            <input id="search-use-rerank" name="use_rerank" type="checkbox" checked>
+            <span>启用二次重排</span>
+          </label>
+          <div class="form-actions">
+            <button class="button button-primary" type="submit">执行搜索</button>
+          </div>
+        </form>
+        <div class="search-meta">
+          <pre class="console" id="parsed-query-output">解析后的检索条件会显示在这里。</pre>
+        </div>
+        <div id="results-grid" class="results-grid">
+          <div class="empty-state">搜索结果会显示在这里。</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>4. 镜头详情</h2>
+          <button class="button button-secondary" id="clear-shot-btn" type="button">清空</button>
+        </div>
+        <pre class="console" id="shot-output">点击某条搜索结果里的“查看镜头详情”后，这里会显示镜头信息和关键帧列表。</pre>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>5. Banana 编辑接口</h2>
+        </div>
+        <form id="banana-form" class="form-grid">
+          <label class="field-wide">
+            <span>参考图路径</span>
+            <input id="banana-reference-path" name="reference_image_path" type="text" placeholder="data/keyframes/.../frame_00.jpg" required>
+          </label>
+          <label class="field-wide">
+            <span>编辑提示词</span>
+            <textarea id="banana-edit-prompt" name="edit_prompt" rows="3" placeholder="replace throne with interrogation chair" required></textarea>
+          </label>
+          <div class="form-actions">
+            <button class="button button-primary" type="submit">提交 Banana 任务</button>
+          </div>
+        </form>
+        <pre class="console" id="banana-output">如果 Banana 未配置，这里会返回 mock 响应。</pre>
+      </section>
+    </main>
+  </div>
+
+  <div id="image-lightbox" class="lightbox hidden" aria-hidden="true">
+    <div class="lightbox-backdrop" data-close-lightbox="true"></div>
+    <div class="lightbox-dialog" role="dialog" aria-modal="true" aria-label="搜索结果大图预览">
+      <button class="lightbox-close" id="lightbox-close-btn" type="button" aria-label="关闭预览">×</button>
+      <img id="lightbox-image" src="" alt="搜索结果原图预览">
+      <div class="lightbox-meta">
+        <p id="lightbox-caption">点击结果图后会在这里显示说明。</p>
+        <a class="button button-secondary" id="lightbox-open-original" href="#" target="_blank" rel="noreferrer">新标签页打开原图</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const demoVideoPath = "{{ demo_video_path }}";
+    const sampleQuery = "{{ sample_query }}";
+
+    const healthOutput = document.getElementById("health-output");
+    const ingestOutput = document.getElementById("ingest-output");
+    const parsedQueryOutput = document.getElementById("parsed-query-output");
+    const resultsGrid = document.getElementById("results-grid");
+    const shotOutput = document.getElementById("shot-output");
+    const bananaOutput = document.getElementById("banana-output");
+    const jobIdInput = document.getElementById("job-id-input");
+    const rawVideoSelect = document.getElementById("raw-video-select");
+    const rawVideoUpload = document.getElementById("raw-video-upload");
+    const lightbox = document.getElementById("image-lightbox");
+    const lightboxImage = document.getElementById("lightbox-image");
+    const lightboxCaption = document.getElementById("lightbox-caption");
+    const lightboxOpenOriginal = document.getElementById("lightbox-open-original");
+
+    function pretty(value) {
+      return JSON.stringify(value, null, 2);
+    }
+
+    function normalizePath(path) {
+      if (!path) return "";
+      return String(path).replaceAll("\\\\", "/");
+    }
+
+    function toMediaUrl(path) {
+      const normalized = normalizePath(path);
+      if (!normalized) return "";
+      if (normalized.startsWith("data/")) return `/${normalized}`;
+      return normalized;
+    }
+
+    function fileNameToTitle(fileName) {
+      return String(fileName).replace(/\.[^.]+$/, "");
+    }
+
+    async function requestJSON(url, options = {}) {
+      const response = await fetch(url, options);
+      const contentType = response.headers.get("content-type") || "";
+      const data = contentType.includes("application/json")
+        ? await response.json()
+        : await response.text();
+      if (!response.ok) {
+        throw data;
+      }
+      return data;
+    }
+
+    function setConsole(target, data) {
+      target.textContent = typeof data === "string" ? data : pretty(data);
+    }
+
+    function fillDemoData() {
+      document.getElementById("search-query").value = sampleQuery;
+      document.getElementById("search-source-title").value = "3月19日";
+      document.getElementById("search-top-k").value = "8";
+    }
+
+    async function loadHealth() {
+      healthOutput.textContent = "正在检查...";
+      try {
+        const data = await requestJSON("/api/health");
+        setConsole(healthOutput, data);
+      } catch (error) {
+        setConsole(healthOutput, error);
+      }
+    }
+
+    async function loadRawVideoLibrary() {
+      rawVideoSelect.innerHTML = '<option value="">正在读取素材库...</option>';
+      try {
+        const data = await requestJSON("/api/ingest/raw-videos");
+        if (!data.items || !data.items.length) {
+          rawVideoSelect.innerHTML = '<option value="">素材库里还没有视频</option>';
+          return;
+        }
+        rawVideoSelect.innerHTML = '<option value="">请选择已发现的视频</option>';
+        data.items.forEach((item) => {
+          const option = document.createElement("option");
+          option.value = item.relative_path;
+          option.textContent = `${item.file_name} (${formatSize(item.size_bytes)})`;
+          option.dataset.title = item.title_suggestion;
+          rawVideoSelect.appendChild(option);
+        });
+      } catch (error) {
+        rawVideoSelect.innerHTML = '<option value="">读取素材库失败</option>';
+        setConsole(ingestOutput, error);
+      }
+    }
+
+    function useSelectedVideo() {
+      const selected = rawVideoSelect.selectedOptions[0];
+      if (!selected || !selected.value) {
+        setConsole(ingestOutput, "请先从下拉框里选择一个视频。");
+        return;
+      }
+      document.getElementById("ingest-file-path").value = selected.value;
+      document.getElementById("ingest-title").value = selected.dataset.title || fileNameToTitle(selected.textContent);
+      setConsole(ingestOutput, {
+        message: "已自动填入所选视频。",
+        file_path: selected.value,
+        title: selected.dataset.title || fileNameToTitle(selected.textContent),
+      });
+    }
+
+    async function uploadVideoFile() {
+      if (!rawVideoUpload.files || !rawVideoUpload.files.length) {
+        setConsole(ingestOutput, "请先点击“选择文件”并选中一个视频。");
+        return;
+      }
+      const file = rawVideoUpload.files[0];
+      const formData = new FormData();
+      formData.append("file", file);
+      ingestOutput.textContent = "正在上传视频到素材库...";
+      try {
+        const data = await requestJSON("/api/ingest/upload", {
+          method: "POST",
+          body: formData,
+        });
+        document.getElementById("ingest-file-path").value = data.relative_path;
+        document.getElementById("ingest-title").value = data.title_suggestion;
+        setConsole(ingestOutput, {
+          message: "上传成功，已自动填入路径和标题。",
+          ...data,
+        });
+        await loadRawVideoLibrary();
+      } catch (error) {
+        setConsole(ingestOutput, error);
+      }
+    }
+
+    async function loadJobStatus() {
+      const jobId = jobIdInput.value.trim();
+      if (!jobId) {
+        setConsole(ingestOutput, "请先输入或生成一个 job_id。");
+        return;
+      }
+      ingestOutput.textContent = "正在查询任务状态...";
+      try {
+        const data = await requestJSON(`/api/ingest/jobs/${encodeURIComponent(jobId)}`);
+        setConsole(ingestOutput, data);
+      } catch (error) {
+        setConsole(ingestOutput, error);
+      }
+    }
+
+    function renderResults(results) {
+      if (!results.length) {
+        resultsGrid.innerHTML = '<div class="empty-state">没有命中结果。</div>';
+        return;
+      }
+
+      resultsGrid.innerHTML = results.map((item) => {
+        const thumbUrl = toMediaUrl(item.thumbnail_path || item.image_path);
+        const imageUrl = toMediaUrl(item.image_path);
+        const previewCaption = `${item.video_title} · shot ${item.shot_id} · ${item.timestamp_seconds}s`;
+        const encodedImageUrl = encodeURIComponent(imageUrl);
+        const encodedCaption = encodeURIComponent(previewCaption);
+        const props = (item.props || []).join(" / ") || "无";
+        const moods = (item.mood_guess || []).join(" / ") || "无";
+        const rerankScore = item.rerank_score ?? "-";
+        return `
+          <article class="result-card">
+            <div class="result-image-wrap">
+              ${thumbUrl ? `
+                <button
+                  class="image-preview-button"
+                  type="button"
+                  onclick="openLightbox(decodeURIComponent('${encodedImageUrl}'), decodeURIComponent('${encodedCaption}'))"
+                >
+                  <img src="${thumbUrl}" alt="thumbnail">
+                </button>
+              ` : '<div class="result-image-placeholder">No Preview</div>'}
+            </div>
+            <div class="result-body">
+              <h3>${item.video_title}</h3>
+              <p class="result-meta">shot_id=${item.shot_id} · frame_id=${item.frame_id} · t=${item.timestamp_seconds}s</p>
+              <p class="result-summary">${item.scene_summary || "暂无场景总结"}</p>
+              <dl class="score-grid">
+                <div><dt>Vector</dt><dd>${Number(item.vector_score).toFixed(4)}</dd></div>
+                <div><dt>Rerank</dt><dd>${typeof rerankScore === "number" ? rerankScore.toFixed(4) : rerankScore}</dd></div>
+              </dl>
+              <p class="tag-line"><strong>镜头：</strong>${item.camera_guess || "未知"}</p>
+              <p class="tag-line"><strong>氛围：</strong>${moods}</p>
+              <p class="tag-line"><strong>道具：</strong>${props}</p>
+              <p class="tag-line"><strong>解释：</strong>${item.explanation || "无"}</p>
+              <div class="result-actions">
+                <button class="button button-secondary" type="button" onclick="openLightbox(decodeURIComponent('${encodedImageUrl}'), decodeURIComponent('${encodedCaption}'))">查看大图</button>
+                <button class="button button-secondary" type="button" onclick="loadShotDetail(${item.shot_id})">查看镜头详情</button>
+                <button class="button button-secondary" type="button" onclick="useAsBananaReference('${normalizePath(item.image_path)}')">用作 Banana 参考图</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function loadShotDetail(shotId) {
+      shotOutput.textContent = `正在加载 shot ${shotId} ...`;
+      try {
+        const data = await requestJSON(`/api/shots/${shotId}`);
+        setConsole(shotOutput, data);
+      } catch (error) {
+        setConsole(shotOutput, error);
+      }
+    }
+    window.loadShotDetail = loadShotDetail;
+
+    function openLightbox(imageUrl, caption) {
+      if (!imageUrl) return;
+      lightboxImage.src = imageUrl;
+      lightboxCaption.textContent = caption || "原图预览";
+      lightboxOpenOriginal.href = imageUrl;
+      lightbox.classList.remove("hidden");
+      lightbox.setAttribute("aria-hidden", "false");
+      document.body.classList.add("lightbox-open");
+    }
+    window.openLightbox = openLightbox;
+
+    function closeLightbox() {
+      lightbox.classList.add("hidden");
+      lightbox.setAttribute("aria-hidden", "true");
+      lightboxImage.src = "";
+      lightboxOpenOriginal.href = "#";
+      document.body.classList.remove("lightbox-open");
+    }
+    window.closeLightbox = closeLightbox;
+
+    function useAsBananaReference(path) {
+      document.getElementById("banana-reference-path").value = path;
+      bananaOutput.textContent = `已填入参考图：${path}`;
+    }
+    window.useAsBananaReference = useAsBananaReference;
+
+    function formatSize(sizeBytes) {
+      if (!sizeBytes) return "0 B";
+      const units = ["B", "KB", "MB", "GB"];
+      let size = sizeBytes;
+      let unitIndex = 0;
+      while (size >= 1024 && unitIndex < units.length - 1) {
+        size /= 1024;
+        unitIndex += 1;
+      }
+      return `${size.toFixed(unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
+    }
+
+    document.getElementById("fill-demo-btn").addEventListener("click", fillDemoData);
+    document.getElementById("use-demo-search-btn").addEventListener("click", fillDemoData);
+    document.getElementById("health-btn").addEventListener("click", loadHealth);
+    document.getElementById("job-status-btn").addEventListener("click", loadJobStatus);
+    document.getElementById("refresh-library-btn").addEventListener("click", loadRawVideoLibrary);
+    document.getElementById("use-selected-video-btn").addEventListener("click", useSelectedVideo);
+    document.getElementById("upload-video-btn").addEventListener("click", uploadVideoFile);
+
+    rawVideoSelect.addEventListener("change", () => {
+      const selected = rawVideoSelect.selectedOptions[0];
+      if (!selected || !selected.value) return;
+      document.getElementById("ingest-file-path").value = selected.value;
+      document.getElementById("ingest-title").value = selected.dataset.title || "";
+    });
+
+    document.getElementById("clear-shot-btn").addEventListener("click", () => {
+      shotOutput.textContent = "点击某条搜索结果里的“查看镜头详情”后，这里会显示镜头信息和关键帧列表。";
+    });
+    document.getElementById("lightbox-close-btn").addEventListener("click", closeLightbox);
+    lightbox.addEventListener("click", (event) => {
+      if (event.target instanceof HTMLElement && event.target.dataset.closeLightbox === "true") {
+        closeLightbox();
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !lightbox.classList.contains("hidden")) {
+        closeLightbox();
+      }
+    });
+
+    document.getElementById("ingest-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      ingestOutput.textContent = "正在提交导入任务...";
+      const payload = {
+        file_path: document.getElementById("ingest-file-path").value.trim(),
+        title: document.getElementById("ingest-title").value.trim(),
+        genre_tags: document.getElementById("ingest-genre-tags").value
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean),
+        source_note: document.getElementById("ingest-source-note").value.trim() || null,
+        split_clips: document.getElementById("ingest-split-clips").checked,
+      };
+      try {
+        const data = await requestJSON("/api/ingest/video", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        jobIdInput.value = data.job_id;
+        setConsole(ingestOutput, data);
+      } catch (error) {
+        setConsole(ingestOutput, error);
+      }
+    });
+
+    document.getElementById("search-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      parsedQueryOutput.textContent = "正在搜索...";
+      resultsGrid.innerHTML = '<div class="empty-state">搜索中，请稍候...</div>';
+      const sourceTitle = document.getElementById("search-source-title").value.trim();
+      const payload = {
+        query: document.getElementById("search-query").value.trim(),
+        top_k: Number(document.getElementById("search-top-k").value || "{{ default_top_k }}"),
+        use_rerank: document.getElementById("search-use-rerank").checked,
+        filters: sourceTitle ? { source_title: sourceTitle } : {},
+      };
+      try {
+        const data = await requestJSON("/api/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        setConsole(parsedQueryOutput, data.parsed_query);
+        renderResults(data.results || []);
+      } catch (error) {
+        setConsole(parsedQueryOutput, error);
+        resultsGrid.innerHTML = '<div class="empty-state">搜索失败，请查看上方错误信息。</div>';
+      }
+    });
+
+    document.getElementById("banana-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      bananaOutput.textContent = "正在提交 Banana 请求...";
+      const payload = {
+        reference_image_path: document.getElementById("banana-reference-path").value.trim(),
+        edit_prompt: document.getElementById("banana-edit-prompt").value.trim(),
+      };
+      try {
+        const data = await requestJSON("/api/banana/edit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        setConsole(bananaOutput, data);
+      } catch (error) {
+        setConsole(bananaOutput, error);
+      }
+    });
+
+    fillDemoData();
+    loadHealth();
+    loadRawVideoLibrary();
+  </script>
+</body>
+</html>

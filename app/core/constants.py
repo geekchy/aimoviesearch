@@ -1,0 +1,18 @@
+"""Project-wide constants."""
+
+SUPPORTED_VIDEO_EXTENSIONS = {".mp4", ".mkv", ".mov"}
+
+JOB_STATUS_QUEUED = "queued"
+JOB_STATUS_RUNNING = "running"
+JOB_STATUS_COMPLETED = "completed"
+JOB_STATUS_FAILED = "failed"
+
+EMBEDDING_STATUS_PENDING = "pending"
+EMBEDDING_STATUS_COMPLETED = "completed"
+EMBEDDING_STATUS_FAILED = "failed"
+
+VLM_STATUS_PENDING = "pending"
+VLM_STATUS_COMPLETED = "completed"
+VLM_STATUS_FAILED = "failed"
+
+DEFAULT_SEARCH_CANDIDATE_MULTIPLIER = 3

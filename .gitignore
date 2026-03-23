@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.python-version
+
+# Virtual environments
+.venv/
+venv/
+
+# Env files
+.env
+
+# Tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local databases and logs
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Runtime data: keep folders, ignore generated contents
+data/*
+!data/raw_videos/
+!data/normalized_videos/
+!data/split_clips/
+!data/keyframes/
+!data/thumbnails/
+!data/indexes/
+!data/logs/
+
+data/raw_videos/*
+!data/raw_videos/.gitkeep
+data/normalized_videos/*
+!data/normalized_videos/.gitkeep
+data/split_clips/*
+!data/split_clips/.gitkeep
+data/keyframes/*
+!data/keyframes/.gitkeep
+data/thumbnails/*
+!data/thumbnails/.gitkeep
+data/indexes/*
+!data/indexes/.gitkeep
+data/logs/*
+!data/logs/.gitkeep
